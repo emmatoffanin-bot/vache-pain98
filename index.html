@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VACHE & PAIN 98 — Simulation CGI</title>
+    <style>
+        /* =========================================
+           ESTHÉTIQUE OS RÉTRO / CGI ANNÉES 90
+           ========================================= */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: "MS Sans Serif", "Arial", "Helvetica", sans-serif;
+            background-color: #0b1e2e;
+        }
+
+        /* Arrière-plan Ciel bleu dégradé clair sur mer sombre calme */
+        #viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #1d6fc4 0%, #5caae8 38%, #c9e7ff 53.5%, #0c2233 54%, #06131d 100%);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Fenêtre / Panneau style OS 98 en biseau 3D chrome/gris */
+        .win98-panel {
+            background: linear-gradient(180deg, #e6e6e6 0%, #c8c8c8 50%, #b0b0b0 100%);
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #404040;
+            border-bottom: 2px solid #404040;
+            box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.45);
+        }
+
+        .win98-inset {
+            background: #0d1a24;
+            border-top: 2px solid #404040;
+            border-left: 2px solid #404040;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+        }
+
+        /* Boutons gris/chrome rétro propres */
+        .retro-btn {
+            background: linear-gradient(180deg, #f4f4f4 0%, #d4d4d4 55%, #b8b8b8 100%);
+            color: #111111;
+            font-family: "Arial", sans-serif;
+            font-weight: bold;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+            padding: 6px 13px;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #505050;
+            border-bottom: 2px solid #505050;
+            border-radius: 2px;
+            cursor: pointer;
+            box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.35);
+            transition: filter 0.1s ease;
+        }
+
+        .retro-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .retro-btn:active {
+            border-top: 2px solid #505050;
+            border-left: 2px solid #505050;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+            background: linear-gradient(180deg, #c0c0c0 0%, #d8d8d8 100%);
+        }
+
+        /* Barre d'interface supérieure (HUD) */
+        #hud {
+            position: relative;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 7px 14px;
+            margin: 10px;
+            border-radius: 2px;
+        }
+
+        .hud-title {
+            font-family: "Times New Roman", serif;
+            font-style: italic;
+            font-weight: bold;
+            font-size: 18px;
+            color: #0b2244;
+            text-shadow: 1px 1px 0px #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-stats {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            font-family: "Courier New", monospace;
+            font-size: 13px;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .stat-box {
+            padding: 3px 8px;
+            color: #7fffd4;
+            text-shadow: 0 0 4px rgba(127, 255, 212, 0.6);
+            min-width: 72px;
+            text-align: center;
+        }
+
+        /* Jauge de satiété */
+        .satiety-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .satiety-bar-bg {
+            width: 140px;
+            height: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #satiety-fill {
+            height: 100%;
+            width: 65%;
+            background: linear-gradient(180deg, #b8f5c8 0%, #2eb85c 45%, #166e34 100%);
+            transition: width 0.15s ease-out, background 0.3s ease;
+        }
+
+        #satiety-text {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #ffffff;
+            text-shadow: 1px 1px 1px #000;
+        }
+
+        .hud-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Canvas principal 100% fluide */
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            cursor: default;
+        }
+
+        /* Bannière d'événement flottante sobre */
+        #event-banner {
+            position: absolute;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.95);
+            z-index: 15;
+            pointer-events: none;
+            font-family: "Times New Roman", serif;
+            font-size: 19px;
+            font-weight: bold;
+            letter-spacing: 0.6px;
+            color: #ffffff;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 10px rgba(100, 190, 255, 0.7);
+            opacity: 0;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        #event-banner.show {
+            opacity: 1;
+            transform: translateX(-50%) scale(1.0);
+        }
+
+        /* Indication discrète en bas */
+        #hint-badge {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            pointer-events: none;
+            font-family: "Arial", sans-serif;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+            color: #e8f4ff;
+            background: rgba(8, 22, 36, 0.72);
+            border: 1px solid rgba(180, 220, 255, 0.45);
+            padding: 6px 16px;
+            border-radius: 2px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+            text-align: center;
+        }
+
+        /* Écran de Fin / Game Over rétro */
+        #gameover-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            background: rgba(5, 16, 28, 0.75);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #gameover-overlay.active {
+            display: flex;
+        }
+
+        .gameover-modal {
+            width: 100%;
+            max-width: 420px;
+            padding: 22px;
+            text-align: center;
+            border-radius: 2px;
+        }
+
+        .gameover-title {
+            font-family: "Times New Roman", serif;
+            font-size: 24px;
+            font-weight: bold;
+            color: #8b0000;
+            text-shadow: 1px 1px 0 #ffffff;
+            margin: 0 0 12px 0;
+        }
+
+        .gameover-msg {
+            font-family: "Arial", sans-serif;
+            font-size: 13px;
+            color: #111;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .gameover-score {
+            padding: 10px;
+            margin-bottom: 18px;
+            font-family: "Courier New", monospace;
+            color: #7fffd4;
+            font-size: 14px;
+        }
+
+        @media (max-width: 680px) {
+            #hud {
+                padding: 6px 10px;
+                margin: 6px;
+                gap: 6px;
+            }
+            .hud-title {
+                font-size: 15px;
+            }
+            .satiety-bar-bg {
+                width: 100px;
+            }
+            .retro-btn {
+                padding: 5px 9px;
+                font-size: 11px;
+            }
+            #hint-badge {
+                font-size: 11px;
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="viewport">
+    <!-- Barre HUD style OS 98 -->
+    <div id="hud" class="win98-panel">
+        <div class="hud-title">
+            <span>VACHE &amp; PAIN 98</span>
+        </div>
+
+        <div class="hud-stats">
+            <div>
+                PAINS: <span id="score-val" class="win98-inset stat-box" style="display:inline-block;">0</span>
+            </div>
+            <div>
+                NIV: <span id="level-val" class="win98-inset stat-box" style="display:inline-block; min-width:44px;">1</span>
+            </div>
+            <div>
+                TAILLE: <span id="size-val" class="win98-inset stat-box" style="display:inline-block; min-width:58px;">35%</span>
+            </div>
+            <div class="satiety-wrapper">
+                <span>SATIÉTÉ:</span>
+                <div class="win98-inset satiety-bar-bg">
+                    <div id="satiety-fill"></div>
+                    <div id="satiety-text">65%</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-controls">
+            <button id="btn-sound" class="retro-btn" title="Activer/Désactiver le son">SON: ON</button>
+            <button id="btn-restart" class="retro-btn" title="Réinitialiser depuis tout petit">RESET</button>
+        </div>
+    </div>
+
+    <!-- Bannière d'événement -->
+    <div id="event-banner">PAIN DORÉ !</div>
+
+    <!-- Canvas 2D Pseudo-3D CGI 1998 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Indication discrète -->
+    <div id="hint-badge">CLIQUEZ SUR LE PAIN (OU TOUCHE ESPACE) POUR NOURRIR L'HUMAIN</div>
+
+    <!-- Écran Game Over -->
+    <div id="gameover-overlay">
+        <div class="win98-panel gameover-modal">
+            <h2 class="gameover-title">L'HUMAIN A FAIM — GAME OVER</h2>
+            <p class="gameover-msg">
+                La jauge de satiété a atteint 0%.<br>
+                La vache observe calmement l'horizon bleu.
+            </p>
+            <div class="win98-inset gameover-score">
+                PAINS DONNÉS : <strong id="final-score">0</strong><br>
+                NIVEAU ATTEINT : <strong id="final-level">1</strong>
+            </div>
+            <button id="btn-retry" class="retro-btn" style="font-size:14px; padding:8px 22px;">
+                RECOMMENCER
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * VACHE & PAIN 98 — Édition CGI Épurée (Mer & Ciel Bleu)
+ * Rendu volumétrique 2D pseudo-3D inspiré du ray-tracing lisse des années 90.
+ */
+
+// =========================================
+// 1. AUDIO SYNTHÉTIQUE RÉTRO (Web Audio API)
+// =========================================
+class RetroAudio {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+    }
+
+    playFeedSound(breadType) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+
+        // Clic plastique/sec rétro
+        const oscClick = this.ctx.createOscillator();
+        const gainClick = this.ctx.createGain();
+        oscClick.type = 'triangle';
+        oscClick.frequency.setValueAtTime(breadType === 'chrome' ? 860 : 500, now);
+        oscClick.frequency.exponentialRampToValueAtTime(135, now + 0.08);
+        gainClick.gain.setValueAtTime(0.22, now);
+        gainClick.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        oscClick.connect(gainClick);
+        gainClick.connect(this.ctx.destination);
+        oscClick.start(now);
+        oscClick.stop(now + 0.1);
+
+        // Meuh synthétique grave et doux
+        const oscMoo = this.ctx.createOscillator();
+        const gainMoo = this.ctx.createGain();
+        oscMoo.type = 'sawtooth';
+        const baseFreq = breadType === 'special' ? 180 : 138;
+        oscMoo.frequency.setValueAtTime(baseFreq, now + 0.03);
+        oscMoo.frequency.linearRampToValueAtTime(baseFreq * 0.78, now + 0.24);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(580, now + 0.03);
+        filter.frequency.linearRampToValueAtTime(280, now + 0.24);
+
+        gainMoo.gain.setValueAtTime(0.001, now + 0.03);
+        gainMoo.gain.linearRampToValueAtTime(0.075, now + 0.08);
+        gainMoo.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        oscMoo.connect(filter);
+        filter.connect(gainMoo);
+        gainMoo.connect(this.ctx.destination);
+        oscMoo.start(now + 0.03);
+        oscMoo.stop(now + 0.26);
+    }
+
+    playEatSound(humanScale = 1.0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        // Plus l'humain est grand, plus le son de mastication/croissance est grave
+        const pitchFactor = Math.max(0.45, Math.min(1.6, 1.0 / Math.pow(humanScale, 0.45)));
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260 * pitchFactor, now);
+        osc.frequency.exponentialRampToValueAtTime(80 * pitchFactor, now + 0.09);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    }
+
+    playLevelUpSound() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [329.63, 440, 554.37, 659.25];
+        notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.12, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.28);
+        });
+    }
+
+    playGameOverSound() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [220, 196, 164.81, 110];
+        notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + i * 0.14);
+            gain.gain.setValueAtTime(0.08, now + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.14);
+            osc.stop(now + i * 0.14 + 0.38);
+        });
+    }
+}
+
+const audio = new RetroAudio();
+
+// =========================================
+// 2. ÉTAT DU JEU & CONSTANTES
+// =========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const scoreEl = document.getElementById('score-val');
+const levelEl = document.getElementById('level-val');
+const sizeEl = document.getElementById('size-val');
+const satietyFillEl = document.getElementById('satiety-fill');
+const satietyTextEl = document.getElementById('satiety-text');
+const eventBannerEl = document.getElementById('event-banner');
+const gameoverOverlay = document.getElementById('gameover-overlay');
+const finalScoreEl = document.getElementById('final-score');
+const finalLevelEl = document.getElementById('final-level');
+const btnSound = document.getElementById('btn-sound');
+const btnRestart = document.getElementById('btn-restart');
+const btnRetry = document.getElementById('btn-retry');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+const state = {
+    score: 0,
+    level: 1,
+    satiety: 65,
+    isGameOver: false,
+    time: 0,
+    cowAnim: 0,
+    humanAnim: 0,
+    humanChewAnim: 0,
+    humanHappyAnim: 0,
+    humanScale: 0.35,        // Échelle visuelle actuelle (commence tout petit à 35%)
+    humanTargetScale: 0.35,  // Échelle cible qui augmente à chaque pain mangé
+    humanScaleVel: 0,        // Vitesse pour l'effet de rebond élastique
+    humanFatness: 0,         // Adiposité actuelle (commence à grossir après le niveau 6)
+    humanTargetFatness: 0,   // Adiposité cible (0 à 1.5+)
+    breadHover: false,
+    breadType: 'gold', // 'gold', 'chrome', 'special'
+    breadHitbox: { x: 0, y: 0, rx: 60, ry: 34 },
+    flyingBreads: [],
+    particles: [],
+    floatingTexts: [],
+    bannerTimer: 0
+};
+
+const BREAD_TYPES = {
+    gold: { label: 'PAIN DORÉ', points: 1, satiety: 7 },
+    chrome: { label: 'PAIN CHROMÉ ! +3', points: 3, satiety: 13 },
+    special: { label: 'PAIN RUSTIQUE ! +5', points: 5, satiety: 18 }
+};
+
+function showBanner(text, duration = 2.0) {
+    eventBannerEl.textContent = text;
+    eventBannerEl.classList.add('show');
+    state.bannerTimer = duration;
+}
+
+function pickNextBreadType() {
+    const r = Math.random();
+    if (r < 0.12) {
+        state.breadType = 'special';
+        showBanner('PAIN RUSTIQUE BONUS (+5)');
+    } else if (r < 0.28) {
+        state.breadType = 'chrome';
+        showBanner('PAIN CHROMÉ BONUS (+3)');
+    } else {
+        state.breadType = 'gold';
+    }
+}
+
+function resetGame() {
+    state.score = 0;
+    state.level = 1;
+    state.satiety = 65;
+    state.isGameOver = false;
+    state.cowAnim = 0;
+    state.humanAnim = 0;
+    state.humanChewAnim = 0;
+    state.humanHappyAnim = 0;
+    state.humanScale = 0.35;
+    state.humanTargetScale = 0.35;
+    state.humanScaleVel = 0;
+    state.humanFatness = 0;
+    state.humanTargetFatness = 0;
+    state.breadType = 'gold';
+    state.flyingBreads = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    state.bannerTimer = 0;
+    eventBannerEl.classList.remove('show');
+    gameoverOverlay.classList.remove('active');
+    updateHUD();
+}
+
+function updateHUD() {
+    scoreEl.textContent = state.score;
+    levelEl.textContent = state.level;
+    sizeEl.textContent = Math.round(state.humanTargetScale * 100) + '%';
+    const pct = Math.max(0, Math.min(100, Math.round(state.satiety)));
+    satietyFillEl.style.width = pct + '%';
+    satietyTextEl.textContent = pct + '%';
+
+    if (pct < 25) {
+        satietyFillEl.style.background = 'linear-gradient(180deg, #ffaaaa 0%, #cc2222 45%, #770000 100%)';
+    } else if (pct < 55) {
+        satietyFillEl.style.background = 'linear-gradient(180deg, #fff0aa 0%, #e09c1f 45%, #8c5a00 100%)';
+    } else {
+        satietyFillEl.style.background = 'linear-gradient(180deg, #b8f5c8 0%, #2eb85c 45%, #166e34 100%)';
+    }
+}
+
+// =========================================
+// 3. INTERACTION (CLIC / TAP / ESPACE)
+// =========================================
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+function isPointInBread(px, py) {
+    const hb = state.breadHitbox;
+    const dx = (px - hb.x) / (hb.rx * 1.25);
+    const dy = (py - hb.y) / (hb.ry * 1.5);
+    return (dx * dx + dy * dy) <= 1;
+}
+
+function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+    };
+}
+
+function getHumanMouthPos() {
+    const baseScale = Math.min(width / 920, height / 620, 1.15);
+    const totalScale = baseScale * state.humanScale;
+    const baseX = width * 0.25;
+    const baseY = height * 0.785;
+    // Coordonnées locales exactes de la bouche (cou + tête + bouche) multipliées par l'échelle actuelle
+    return {
+        x: baseX + (88 + state.humanAnim * 16) * totalScale,
+        y: baseY - 79 * totalScale
+    };
+}
+
+function triggerFeed() {
+    if (state.isGameOver) return;
+
+    const bInfo = BREAD_TYPES[state.breadType];
+    audio.playFeedSound(state.breadType);
+    state.cowAnim = 1.0;
+
+    const startX = state.breadHitbox.x;
+    const startY = state.breadHitbox.y;
+    const mouth = getHumanMouthPos();
+
+    state.flyingBreads.push({
+        x: startX,
+        y: startY,
+        startX,
+        startY,
+        targetX: mouth.x,
+        targetY: mouth.y,
+        t: 0,
+        type: state.breadType,
+        points: bInfo.points,
+        satiety: bInfo.satiety,
+        spin: 0
+    });
+
+    // Miettes dorées au clic
+    for (let i = 0; i < 12; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 55 + Math.random() * 130;
+        state.particles.push({
+            x: startX,
+            y: startY,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            life: 1,
+            color: state.breadType === 'chrome' ? '#e6f2ff' : (state.breadType === 'special' ? '#d98a3c' : '#f5c469'),
+            size: 2.5 + Math.random() * 3.5
+        });
+    }
+
+    pickNextBreadType();
+}
+
+canvas.addEventListener('pointermove', (e) => {
+    const pos = getPointerPos(e);
+    state.breadHover = isPointInBread(pos.x, pos.y);
+    canvas.style.cursor = state.breadHover && !state.isGameOver ? 'pointer' : 'default';
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+    const pos = getPointerPos(e);
+    if (isPointInBread(pos.x, pos.y)) {
+        triggerFeed();
+    }
+});
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        triggerFeed();
+    }
+});
+
+btnSound.addEventListener('click', () => {
+    const on = audio.toggle();
+    btnSound.textContent = on ? 'SON: ON' : 'SON: OFF';
+});
+
+btnRestart.addEventListener('click', resetGame);
+btnRetry.addEventListener('click', resetGame);
+
+// =========================================
+// 4. ARRIÈRE-PLAN ÉPURÉ (CIEL BLEU & MER CALME)
+// =========================================
+function drawCleanEnvironment(horizonY, t) {
+    // 1. Halo solaire diffus et doux à l'horizon
+    const sunGlow = ctx.createRadialGradient(width * 0.5, horizonY, 20, width * 0.5, horizonY, width * 0.55);
+    sunGlow.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+    sunGlow.addColorStop(0.3, 'rgba(185, 228, 255, 0.22)');
+    sunGlow.addColorStop(1, 'rgba(185, 228, 255, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, width, horizonY + 80);
+
+    // 2. Mer sombre calme et réfléchissante (sans aucun objet parasite)
+    const waterGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    waterGrad.addColorStop(0, '#183f59');
+    waterGrad.addColorStop(0.22, '#0f2c40');
+    waterGrad.addColorStop(0.65, '#091b29');
+    waterGrad.addColorStop(1, '#040d14');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // Ligne d'horizon nette
+    ctx.fillStyle = 'rgba(210, 238, 255, 0.55)';
+    ctx.fillRect(0, horizonY - 1, width, 2);
+
+    // Reflets d'eau subtils et calmes (façon rendu ray-tracing 90s)
+    ctx.save();
+    for (let i = 0; i < 18; i++) {
+        const p = i / 18;
+        const y = horizonY + 4 + Math.pow(p, 1.9) * (height - horizonY - 4);
+        const rippleW = width * (0.14 + p * 0.72);
+        const drift = Math.sin(t * 0.8 + i * 0.9) * (16 + p * 24);
+        const alpha = (1 - p) * 0.085 + 0.02;
+        ctx.fillStyle = `rgba(175, 222, 255, ${alpha})`;
+        ctx.fillRect(width * 0.5 - rippleW * 0.5 + drift, y, rippleW, 1.2 + p * 2.0);
+    }
+    ctx.restore();
+
+    // Sol de référence très discret sous les personnages (reflet miroir sombre)
+    const floorGlow = ctx.createRadialGradient(width * 0.5, height * 0.79, 20, width * 0.5, height * 0.79, width * 0.42);
+    floorGlow.addColorStop(0, 'rgba(120, 185, 225, 0.14)');
+    floorGlow.addColorStop(1, 'rgba(120, 185, 225, 0)');
+    ctx.fillStyle = floorGlow;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+}
+
+// =========================================
+// 5. MORCEAU DE PAIN RUSTIQUE / DORÉ (AU MILIEU)
+// =========================================
+function drawBreadShape(x, y, rx, ry, type, hoverScale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(hoverScale, hoverScale);
+
+    // Base sombre (épaisseur de la miche)
+    ctx.fillStyle = type === 'chrome' ? '#2c3e50' : (type === 'special' ? '#3d1c06' : '#5e320b');
+    ctx.beginPath();
+    ctx.ellipse(0, ry * 0.24, rx, ry * 0.84, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dessus bombé avec dégradé volumétrique
+    const g = ctx.createRadialGradient(-rx * 0.28, -ry * 0.38, rx * 0.06, 0, 0, rx * 1.15);
+    if (type === 'chrome') {
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.28, '#cbd6e2');
+        g.addColorStop(0.6, '#627385');
+        g.addColorStop(0.85, '#dbe3ec');
+        g.addColorStop(1, '#26323e');
+    } else if (type === 'special') {
+        g.addColorStop(0, '#ffecd1');
+        g.addColorStop(0.3, '#d68233');
+        g.addColorStop(0.68, '#7a3e0e');
+        g.addColorStop(1, '#361904');
+    } else {
+        g.addColorStop(0, '#fff3c4');
+        g.addColorStop(0.32, '#e8a848');
+        g.addColorStop(0.7, '#9e5914');
+        g.addColorStop(1, '#4d2604');
+    }
+
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Farinage / texture subtile sur le dessus
+    if (type !== 'chrome') {
+        ctx.fillStyle = 'rgba(255, 245, 225, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.1, -ry * 0.1, rx * 0.68, ry * 0.52, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Grignes (entailles rustiques du pain)
+    ctx.strokeStyle = type === 'chrome' ? 'rgba(255,255,255,0.7)' : 'rgba(255, 240, 200, 0.72)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * rx * 0.36 - rx * 0.12, -ry * 0.42);
+        ctx.quadraticCurveTo(i * rx * 0.36, -ry * 0.08, i * rx * 0.36 + rx * 0.1, ry * 0.22);
+        ctx.stroke();
+    }
+
+    // Reflet spéculaire net CGI
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.26, -ry * 0.4, rx * 0.28, ry * 0.12, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawCenterBread(t) {
+    const cx = width * 0.5;
+    const cy = height * 0.63;
+    const scale = Math.min(width / 920, height / 620, 1.15);
+    const rx = 54 * scale;
+    const ry = 29 * scale;
+
+    const hoverY = cy + Math.sin(t * 2.2) * 7;
+    const hoverScale = state.breadHover ? 1.1 : 1.0;
+
+    // Reflet doux sur la mer calme en dessous
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(cx, height * 0.785, rx * 0.85, ry * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawBreadShape(cx, hoverY, rx, ry, state.breadType, hoverScale);
+
+    state.breadHitbox = { x: cx, y: hoverY, rx: rx * hoverScale, ry: ry * hoverScale };
+}
+
+// =========================================
+// 6. VACHE PLUS RÉALISTE (DEBOUT SUR 2 PATTES, À DROITE)
+// =========================================
+function drawCowRealistic(t) {
+    const scale = Math.min(width / 920, height / 620, 1.16);
+    const baseX = width * 0.76;
+    const baseY = height * 0.79;
+    const lean = state.cowAnim * -0.14;
+    const breathe = Math.sin(t * 1.9) * 2.5;
+    const tailSway = Math.sin(t * 1.6) * 0.18;
+
+    ctx.save();
+    ctx.translate(baseX, baseY);
+    ctx.scale(scale, scale);
+
+    // Ombre portée douce sur l'eau sombre
+    const shadowG = ctx.createRadialGradient(0, 16, 12, 0, 16, 95);
+    shadowG.addColorStop(0, 'rgba(0, 0, 0, 0.6)');
+    shadowG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadowG;
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 95, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Queue articulée derrière le corps
+    ctx.save();
+    ctx.translate(46, -110 + breathe);
+    ctx.rotate(0.25 + tailSway);
+    ctx.strokeStyle = '#c8d0d8';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(22, 48, 12, 92);
+    ctx.stroke();
+    // Touffe de poils sombre au bout de la queue
+    ctx.fillStyle = '#1f2429';
+    ctx.beginPath();
+    ctx.ellipse(11, 98, 7, 14, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.rotate(lean);
+
+    // Dégradés pelage blanc/crème réaliste CGI avec éclairage de contour
+    const coatGrad = ctx.createLinearGradient(-45, -160, 50, -60);
+    coatGrad.addColorStop(0, '#ffffff');
+    coatGrad.addColorStop(0.35, '#edf0f2');
+    coatGrad.addColorStop(0.75, '#b8c0c7');
+    coatGrad.addColorStop(1, '#68737d');
+
+    const limbGrad = ctx.createLinearGradient(-16, 0, 16, 0);
+    limbGrad.addColorStop(0, '#f4f6f7');
+    limbGrad.addColorStop(0.45, '#d5dbe0');
+    limbGrad.addColorStop(1, '#6c7782');
+
+    // --- Pattes arrière debout (articulées : cuisse + jarret + canon + sabot) ---
+    // Patte arrière gauche (légèrement en retrait)
+    ctx.save();
+    ctx.translate(-22, -96 + breathe * 0.4);
+    ctx.fillStyle = '#9aa3ab';
+    ctx.beginPath();
+    ctx.ellipse(-2, 16, 20, 32, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-14, 34, 20, 56, 9);
+    ctx.fill();
+    // Sabot fendu foncé
+    ctx.fillStyle = '#1e2226';
+    ctx.beginPath();
+    ctx.moveTo(-18, 88);
+    ctx.lineTo(8, 88);
+    ctx.lineTo(10, 106);
+    ctx.lineTo(-22, 106);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Patte arrière droite (premier plan)
+    ctx.save();
+    ctx.translate(18, -96 + breathe * 0.4);
+    ctx.fillStyle = limbGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 22, 34, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-12, 34, 22, 56, 10);
+    ctx.fill();
+    // Sabot fendu
+    ctx.fillStyle = '#181c20';
+    ctx.beginPath();
+    ctx.moveTo(-16, 88);
+    ctx.lineTo(12, 88);
+    ctx.lineTo(14, 108);
+    ctx.lineTo(-19, 108);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // --- Torse bovin vertical volumétrique ---
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -142 + breathe, 52, 74, 0.04, 0, Math.PI * 2);
+    ctx.fillStyle = coatGrad;
+    ctx.fill();
+
+    // Taches noires organiques bien placées (Holstein)
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#1c2026';
+    ctx.beginPath();
+    ctx.ellipse(-28, -162 + breathe, 24, 30, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(24, -124 + breathe, 22, 26, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(-10, -108 + breathe, 18, 12, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Reflet de contour doux sur le poitrail (rim light ciel bleu)
+    ctx.strokeStyle = 'rgba(215, 240, 255, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-4, -142 + breathe, 50, Math.PI * 0.75, Math.PI * 1.35);
+    ctx.stroke();
+
+    // Pis discret sous l'abdomen
+    const udderG = ctx.createRadialGradient(-4, -76 + breathe, 2, -2, -74 + breathe, 16);
+    udderG.addColorStop(0, '#f5d5dc');
+    udderG.addColorStop(0.65, '#d49aa8');
+    udderG.addColorStop(1, '#8c5462');
+    ctx.fillStyle = udderG;
+    ctx.beginPath();
+    ctx.ellipse(-4, -74 + breathe, 16, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // --- Bras / Patte avant tendue vers le pain ---
+    ctx.save();
+    ctx.translate(-32, -184 + breathe);
+    const reachAngle = -0.35 - state.cowAnim * 0.55;
+    ctx.rotate(reachAngle);
+
+    // Avant-bras articulé
+    ctx.fillStyle = coatGrad;
+    ctx.beginPath();
+    ctx.roundRect(-52, -11, 56, 22, 10);
+    ctx.fill();
+
+    // Articulation du genou + patte inférieure
+    ctx.translate(-48, 0);
+    ctx.rotate(0.28 + state.cowAnim * 0.35);
+    ctx.fillStyle = limbGrad;
+    ctx.beginPath();
+    ctx.roundRect(-42, -9, 44, 18, 8);
+    ctx.fill();
+
+    // Sabot avant
+    ctx.fillStyle = '#181c20';
+    ctx.beginPath();
+    ctx.roundRect(-52, -9, 14, 18, 4);
+    ctx.fill();
+    ctx.restore();
+
+    // --- Cou & Tête bovine réaliste ---
+    ctx.save();
+    ctx.translate(-10, -214 + breathe);
+
+    // Cou musclé
+    ctx.fillStyle = coatGrad;
+    ctx.beginPath();
+    ctx.moveTo(-22, 16);
+    ctx.quadraticCurveTo(-24, -18, -14, -36);
+    ctx.lineTo(24, -32);
+    ctx.quadraticCurveTo(28, 0, 22, 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tête tournée vers la gauche (profil 3/4 réaliste)
+    ctx.translate(-4, -44);
+    ctx.rotate(-0.04 - state.cowAnim * 0.08);
+
+    // Oreilles
+    ctx.fillStyle = '#d4dae0';
+    ctx.beginPath();
+    ctx.ellipse(32, -14, 22, 9, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cfa0a8';
+    ctx.beginPath();
+    ctx.ellipse(31, -13, 15, 5, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cornes lisses avec reflets
+    const hornG = ctx.createLinearGradient(0, -45, 25, -20);
+    hornG.addColorStop(0, '#f2ead8');
+    hornG.addColorStop(0.55, '#c2b293');
+    hornG.addColorStop(1, '#5e503b');
+    ctx.fillStyle = hornG;
+    ctx.beginPath();
+    ctx.moveTo(16, -24);
+    ctx.quadraticCurveTo(32, -52, 14, -60);
+    ctx.quadraticCurveTo(18, -42, 4, -24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crâne & joue (forme allongée bovine)
+    const headG = ctx.createRadialGradient(-16, -12, 6, -10, 4, 58);
+    headG.addColorStop(0, '#ffffff');
+    headG.addColorStop(0.5, '#e2e6ea');
+    headG.addColorStop(1, '#707b85');
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.moveTo(26, -12);
+    ctx.quadraticCurveTo(22, -34, -8, -28);
+    ctx.quadraticCurveTo(-48, -16, -64, 8);
+    ctx.quadraticCurveTo(-66, 28, -42, 32);
+    ctx.quadraticCurveTo(-6, 30, 18, 16);
+    ctx.quadraticCurveTo(32, 4, 26, -12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tache sombre autour de l'œil
+    ctx.fillStyle = '#20252b';
+    ctx.beginPath();
+    ctx.ellipse(-10, -8, 14, 10, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Museau humide rosé avec narines et reflet
+    const muzzleG = ctx.createRadialGradient(-52, 12, 3, -48, 18, 26);
+    muzzleG.addColorStop(0, '#ffd4dc');
+    muzzleG.addColorStop(0.5, '#d6899a');
+    muzzleG.addColorStop(1, '#733b48');
+    ctx.fillStyle = muzzleG;
+    ctx.beginPath();
+    ctx.ellipse(-50, 16 + state.cowAnim * 2, 20, 15, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Narines
+    ctx.fillStyle = '#3b151e';
+    ctx.beginPath();
+    ctx.ellipse(-58, 13 + state.cowAnim * 2, 3.5, 5.5, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(-44, 15 + state.cowAnim * 2, 3, 4.5, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Reflet humide spéculaire sur le museau
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.ellipse(-50, 6 + state.cowAnim * 2, 9, 3, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Œil sombre expressif avec reflet ciel
+    ctx.fillStyle = '#0d1117';
+    ctx.beginPath();
+    ctx.arc(-12, -8, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-14, -9.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+}
+
+// =========================================
+// 7. HUMAIN PLUS RÉALISTE (À QUATRE PATTES, À GAUCHE)
+// =========================================
+function drawHumanRealistic(t) {
+    const baseScale = Math.min(width / 920, height / 620, 1.15);
+    const scale = baseScale * state.humanScale;
+    const baseX = width * 0.25;
+    const baseY = height * 0.785;
+    const breathe = Math.sin(t * 2.2) * 2.2;
+    const lunge = state.humanAnim * 16;
+    const chewOffset = Math.sin(state.humanChewAnim * Math.PI * 6) * 4 * state.humanChewAnim;
+    const happyJump = state.humanHappyAnim * Math.sin(state.humanHappyAnim * Math.PI * 4) * 14;
+
+    ctx.save();
+    ctx.translate(baseX + lunge, baseY - happyJump);
+    ctx.scale(scale, scale);
+
+    // Ombre portée douce sur l'eau
+    const shadowG = ctx.createRadialGradient(-10, 16 + happyJump, 15, -10, 16 + happyJump, 118);
+    shadowG.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+    shadowG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadowG;
+    ctx.beginPath();
+    ctx.ellipse(-10, 16 + happyJump, 118, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dégradés peau mannequin CGI 1998 (sous-tons chauds + reflets subtils)
+    const skinLightG = ctx.createLinearGradient(0, -100, 0, 10);
+    skinLightG.addColorStop(0, '#f5d4bd');
+    skinLightG.addColorStop(0.45, '#d9a282');
+    skinLightG.addColorStop(0.85, '#996043');
+    skinLightG.addColorStop(1, '#5c3320');
+
+    const skinShadowG = ctx.createLinearGradient(0, -80, 0, 10);
+    skinShadowG.addColorStop(0, '#cfa082');
+    skinShadowG.addColorStop(0.6, '#9e6648');
+    skinShadowG.addColorStop(1, '#4f2a19');
+
+    // Facteur de rondeur (0 avant le niveau 6, augmente ensuite)
+    const f = Math.max(0, state.humanFatness);
+
+    // --- Membre arrière gauche (en retrait) ---
+    ctx.fillStyle = skinShadowG;
+    ctx.beginPath();
+    ctx.roundRect(-84 - f * 4, -46, 22 + f * 7, 54, 10);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-114, 0, 40, 13, 6);
+    ctx.fill();
+
+    // --- Bras avant gauche (en retrait) ---
+    ctx.beginPath();
+    ctx.roundRect(22 - f * 2, -56, 17 + f * 6, 62, 8);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(22, 2, 24, 10, 5);
+    ctx.fill();
+
+    // --- Torse humain réaliste (épaule -> dos -> hanches + ventre qui grossit) ---
+    ctx.fillStyle = skinLightG;
+    ctx.beginPath();
+    ctx.moveTo(-76, -54 + breathe * 0.4);
+    ctx.quadraticCurveTo(-50, -86 - f * 6 + breathe * 0.6, 4, -84 - f * 8 + breathe * 0.5);
+    ctx.quadraticCurveTo(46, -82 - f * 4 + breathe * 0.4, 52 + f * 4, -58 + breathe * 0.3);
+    // Ventre rebondi qui descend vers le sol avec f
+    ctx.quadraticCurveTo(42 + f * 6, -30 + f * 18, -8, -32 + f * 26);
+    ctx.quadraticCurveTo(-54 - f * 5, -34 + f * 18, -76, -54 + breathe * 0.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // --- Bourrelets au ventre (apparaissent progressivement après le niveau 6) ---
+    if (f > 0.08) {
+        const bellyAlpha = Math.min(1, f * 1.15);
+        ctx.save();
+        ctx.globalAlpha = bellyAlpha;
+
+        // Pli de ventre principal (bourrelet rond volumétrique)
+        const bellyRollG = ctx.createRadialGradient(-8, -36 + f * 10, 4, -8, -28 + f * 14, 34 + f * 14);
+        bellyRollG.addColorStop(0, '#f5d4bd');
+        bellyRollG.addColorStop(0.55, '#d49a79');
+        bellyRollG.addColorStop(1, '#7a452b');
+        ctx.fillStyle = bellyRollG;
+        ctx.beginPath();
+        ctx.ellipse(-6, -26 + f * 13 + breathe * 0.5, 28 + f * 14, 10 + f * 11, -0.04, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Deuxième pli de flanc discret
+        ctx.strokeStyle = 'rgba(110, 58, 34, 0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(-20, -34 + f * 10 + breathe * 0.5, 16 + f * 6, 0.2, Math.PI * 0.85);
+        ctx.stroke();
+
+        // Troisième petit pli près du bassin
+        ctx.beginPath();
+        ctx.arc(-42, -40 + f * 6 + breathe * 0.4, 12 + f * 5, 0.15, Math.PI * 0.8);
+        ctx.stroke();
+
+        // Reflet spéculaire humide sur le ventre tendu
+        ctx.fillStyle = 'rgba(255, 240, 225, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(-4, -30 + f * 10 + breathe * 0.5, 16 + f * 6, 4 + f * 2, 0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // Reflet spéculaire doux sur le dos
+    ctx.fillStyle = 'rgba(255, 240, 225, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse(-8, -74 - f * 4 + breathe * 0.5, 42 + f * 6, 6.5 + f * 2, 0.02, 0, Math.PI * 2);
+    ctx.fill();
+
+    // --- Jambe arrière droite (premier plan : cuisse, genou, mollet, pied) ---
+    ctx.save();
+    ctx.fillStyle = skinLightG;
+    // Cuisse verticale pliée (épaissie avec f)
+    ctx.beginPath();
+    ctx.ellipse(-68, -28, 21 + f * 8, 34 + f * 2, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    // Genou arrondi
+    ctx.beginPath();
+    ctx.arc(-62, 4, 13 + f * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Mollet horizontal posé vers l'arrière
+    ctx.beginPath();
+    ctx.roundRect(-108, -2 - f * 2, 52, 18 + f * 5, 9);
+    ctx.fill();
+    // Pied
+    ctx.beginPath();
+    ctx.ellipse(-112, 4, 8, 12, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // --- Bras avant droit (premier plan : épaule, coude, avant-bras, main) ---
+    ctx.save();
+    ctx.fillStyle = skinLightG;
+    // Haut du bras (épaissi avec f)
+    ctx.beginPath();
+    ctx.roundRect(28 - f * 3, -68 + breathe * 0.3, 18 + f * 7, 42, 9);
+    ctx.fill();
+    // Coude
+    ctx.beginPath();
+    ctx.arc(37, -30, 10 + f * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Avant-bras
+    ctx.beginPath();
+    ctx.roundRect(30 - f * 2, -32, 16 + f * 5, 40, 8);
+    ctx.fill();
+    // Main posée à plat
+    ctx.beginPath();
+    ctx.ellipse(44, 8, 15, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // --- Cou & Tête humaine détaillée (profil 3/4 tournée à droite) ---
+    ctx.save();
+    ctx.translate(46, -72 + breathe * 0.5);
+
+    // Cou (s'épaissit avec f)
+    ctx.fillStyle = skinLightG;
+    ctx.beginPath();
+    ctx.roundRect(-8 - f * 3, -18, 22 + f * 8, 24 + f * 3, 8);
+    ctx.fill();
+
+    // Tête inclinée vers le pain
+    ctx.translate(22, -22);
+    ctx.rotate(-0.18 + state.humanAnim * 0.28);
+
+    // Double menton (apparaît avec f)
+    if (f > 0.05) {
+        ctx.fillStyle = skinShadowG;
+        ctx.beginPath();
+        ctx.ellipse(4, 22 + f * 4, 15 + f * 10, 6 + f * 7, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Crâne / visage volumétrique (s'arrondit légèrement avec f)
+    const headG = ctx.createRadialGradient(-4, -12, 5, 4, 2, 34 + f * 6);
+    headG.addColorStop(0, '#ffe4cf');
+    headG.addColorStop(0.55, '#d69d7e');
+    headG.addColorStop(1, '#6e3d28');
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 24 + f * 6, 28 + f * 3, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Joues rebondies (apparaissent progressivement après le niveau 6)
+    if (f > 0.05) {
+        const cheekG = ctx.createRadialGradient(12, 10, 2, 10, 12, 13 + f * 9);
+        cheekG.addColorStop(0, '#ffceb8');
+        cheekG.addColorStop(0.55, '#e09b7e');
+        cheekG.addColorStop(1, 'rgba(180, 100, 75, 0)');
+        ctx.fillStyle = cheekG;
+        ctx.beginPath();
+        ctx.ellipse(10 + f * 2, 11 + f * 2, 11 + f * 9, 9 + f * 7, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Légère ombre sous la joue ronde
+        ctx.strokeStyle = `rgba(115, 58, 38, ${Math.min(0.55, f * 0.45)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(8 + f * 2, 12 + f * 2, 9 + f * 7, 0.25, Math.PI * 0.85);
+        ctx.stroke();
+    }
+
+    // Cheveux courts lisses (brun foncé CGI 90s)
+    const hairG = ctx.createLinearGradient(-18, -32, 14, -4);
+    hairG.addColorStop(0, '#4a3525');
+    hairG.addColorStop(0.5, '#2b1e15');
+    hairG.addColorStop(1, '#140d09');
+    ctx.fillStyle = hairG;
+    ctx.beginPath();
+    ctx.ellipse(-2, -12, 24, 18, -0.15, Math.PI * 0.9, Math.PI * 2.15);
+    ctx.fill();
+
+    // Oreille
+    ctx.fillStyle = '#cc9476';
+    ctx.beginPath();
+    ctx.ellipse(-8, 2, 5.5, 8.5, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Nez sculpté
+    ctx.fillStyle = '#d19879';
+    ctx.beginPath();
+    ctx.moveTo(22, -5);
+    ctx.lineTo(31, 4);
+    ctx.lineTo(22, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bouche expressive (s'ouvre pour manger / mâche ensuite)
+    const mouthOpen = Math.max(1.5, state.humanAnim * 10 + chewOffset);
+    ctx.fillStyle = '#47151c';
+    ctx.beginPath();
+    ctx.ellipse(20, 15, 7, mouthOpen * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Œil expressif
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(15, -6, 5.2, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#243a4d';
+    ctx.beginPath();
+    ctx.arc(16.5, -6, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#090d12';
+    ctx.beginPath();
+    ctx.arc(17, -6, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sourcil
+    ctx.strokeStyle = '#2b1e15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, -12);
+    ctx.quadraticCurveTo(15, -14, 21, -11);
+    ctx.stroke();
+
+    // Reflet spéculaire subtil sur la joue / front
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(8, -16, 7, 3, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+}
+
+// =========================================
+// 8. BOUCLE PRINCIPALE & LOGIQUE DE JEU
+// =========================================
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    state.time += dt;
+
+    // Timers d'animation
+    state.cowAnim = Math.max(0, state.cowAnim - dt * 3.4);
+    state.humanAnim = Math.max(0, state.humanAnim - dt * 3.0);
+    state.humanChewAnim = Math.max(0, state.humanChewAnim - dt * 1.4);
+    state.humanHappyAnim = Math.max(0, state.humanHappyAnim - dt * 1.1);
+
+    // Animation élastique (ressort) pour la croissance de l'humain
+    const stiffness = 140;
+    const damping = 12;
+    const force = (state.humanTargetScale - state.humanScale) * stiffness;
+    state.humanScaleVel += force * dt;
+    state.humanScaleVel *= Math.exp(-damping * dt);
+    state.humanScale += state.humanScaleVel * dt;
+    if (state.humanScale < 0.15) state.humanScale = 0.15;
+
+    // Lissage progressif de la prise de poids (joues + bourrelets)
+    state.humanFatness += (state.humanTargetFatness - state.humanFatness) * Math.min(1, dt * 4.5);
+
+    if (state.bannerTimer > 0) {
+        state.bannerTimer -= dt;
+        if (state.bannerTimer <= 0) {
+            eventBannerEl.classList.remove('show');
+        }
+    }
+
+    // Baisse progressive de la satiété
+    if (!state.isGameOver) {
+        const drainRate = 3.0 + (state.level - 1) * 1.2;
+        state.satiety = Math.max(0, state.satiety - drainRate * dt);
+
+        if (state.satiety <= 0) {
+            state.isGameOver = true;
+            audio.playGameOverSound();
+            finalScoreEl.textContent = state.score;
+            finalLevelEl.textContent = state.level;
+            gameoverOverlay.classList.add('active');
+        }
+        updateHUD();
+    }
+
+    // Pains en vol vers la bouche de l'humain
+    for (let i = state.flyingBreads.length - 1; i >= 0; i--) {
+        const b = state.flyingBreads[i];
+        b.t += dt * 3.0;
+        b.spin += dt * 7;
+        const p = Math.min(1, b.t);
+        // Met à jour dynamiquement la cible vers la position exacte de la bouche
+        const currentMouth = getHumanMouthPos();
+        b.targetX = currentMouth.x;
+        b.targetY = currentMouth.y;
+        b.x = b.startX + (b.targetX - b.startX) * p;
+        b.y = b.startY + (b.targetY - b.startY) * p - Math.sin(p * Math.PI) * 85;
+
+        if (p >= 1) {
+            state.flyingBreads.splice(i, 1);
+            if (!state.isGameOver) {
+                state.humanAnim = 1.0;
+                state.humanChewAnim = 1.0;
+                state.score += b.points;
+                state.satiety = Math.min(100, state.satiety + b.satiety);
+
+                // Croissance progressive avec petit rebond élastique
+                const growthStep = 0.045 * b.points;
+                state.humanTargetScale = Math.min(2.2, state.humanTargetScale + growthStep);
+                state.humanScaleVel += 0.9;
+
+                // Après le niveau 6, il commence à grossir (joues, double menton, bourrelets)
+                if (state.level >= 6) {
+                    state.humanTargetFatness = Math.min(1.6, state.humanTargetFatness + 0.035 * b.points);
+                }
+
+                audio.playEatSound(state.humanTargetScale + state.humanFatness * 0.4);
+
+                state.floatingTexts.push({
+                    x: b.targetX,
+                    y: b.targetY - 22,
+                    text: `+${b.points}`,
+                    life: 1,
+                    color: b.type === 'chrome' ? '#e6f5ff' : (b.type === 'special' ? '#ffd280' : '#ffffff')
+                });
+
+                const nextThreshold = state.level * 15;
+                if (state.score >= nextThreshold) {
+                    state.level += 1;
+                    state.humanHappyAnim = 1.0;
+                    audio.playLevelUpSound();
+                    if (state.level === 6) {
+                        showBanner('NIVEAU 6 ! IL COMMENCE À GROSSIR...', 2.8);
+                    } else {
+                        showBanner(`NIVEAU ${state.level} !`);
+                    }
+                }
+                updateHUD();
+            }
+        }
+    }
+
+    // Particules (miettes)
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 240 * dt;
+        pt.life -= dt * 1.8;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Textes flottants
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= dt * 42;
+        ft.life -= dt * 1.3;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    // =============================
+    // DESSIN DE LA SCÈNE
+    // =============================
+    ctx.clearRect(0, 0, width, height);
+
+    const horizonY = height * 0.54;
+    drawCleanEnvironment(horizonY, state.time);
+    drawHumanRealistic(state.time);
+    drawCenterBread(state.time);
+    drawCowRealistic(state.time);
+
+    // Pains en vol
+    for (const b of state.flyingBreads) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.spin);
+        drawBreadShape(0, 0, 26, 15, b.type, 1);
+        ctx.restore();
+    }
+
+    // Particules
+    for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Textes flottants
+    for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = 'bold 21px "Times New Roman", serif';
+        ctx.fillStyle = ft.color;
+        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
